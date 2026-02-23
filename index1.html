@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon SOS Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Neon Efektleri ve Animasyonlar */
+        .neon-text-cyan { text-shadow: 0 0 8px rgba(34,211,238,0.8); }
+        .neon-text-yellow { text-shadow: 0 0 8px rgba(250,204,21,0.8); }
+        .neon-box-cyan { 
+            border-color: #22d3ee !important; 
+            box-shadow: 0 0 15px rgba(34,211,238,0.3) !important; 
+        }
+        .neon-box-yellow { 
+            border-color: #facc15 !important; 
+            box-shadow: 0 0 15px rgba(250,204,21,0.3) !important; 
+        }
+        .active-btn-cyan {
+            background-color: rgba(34, 211, 238, 0.2);
+            color: #22d3ee;
+            box-shadow: 0 0 15px rgba(34, 211, 238, 0.3);
+        }
+        
+        @keyframes dash {
+            to { stroke-dashoffset: 0; }
+        }
+        .draw-line {
+            animation: dash 0.3s ease-out forwards;
+            stroke-dasharray: 200%;
+            stroke-dashoffset: 200%;
+        }
+        
+        /* Dokunmatik iyileştirmeleri */
+        .touch-friendly {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* Özelleştirilmiş Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 12px; height: 12px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #111; border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #333; border-radius: 8px; border: 3px solid #111; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="bg-[#0a0a0a] text-white font-sans selection:bg-cyan-900 min-h-[100dvh] flex flex-col items-center py-4 sm:py-8 overflow-hidden">
+
+    <!-- Üst Kısım / Skorlar -->
+    <div class="w-full max-w-2xl px-4 flex flex-col sm:flex-row justify-between items-center mb-4 sm:mb-8 gap-4 flex-shrink-0">
+        
+        <!-- Oyuncu Kartı -->
+        <div id="player-card" class="flex items-center justify-between bg-[#111] p-4 rounded-xl border-2 border-gray-800 w-full sm:w-64 transition-all duration-300">
+            <div class="flex items-center gap-3">
+                <div id="player-icon-bg" class="p-2 rounded-full bg-gray-800 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">Oyuncu</div>
+                    <div id="player-status" class="text-xs font-semibold uppercase tracking-wider text-gray-500">Bekleniyor</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div id="player-score" class="text-3xl font-black text-cyan-400 neon-text-cyan leading-none">0</div>
+                <div class="text-[10px] text-gray-500 uppercase font-bold mt-1">SOS</div>
+            </div>
+        </div>
+
+        <!-- Yapay Zeka Kartı -->
+        <div id="ai-card" class="flex items-center justify-between bg-[#111] p-4 rounded-xl border-2 border-gray-800 w-full sm:w-64 transition-all duration-300">
+            <div class="flex items-center gap-3">
+                <div id="ai-icon-bg" class="p-2 rounded-full bg-gray-800 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+                </div>
+                <div>
+                    <div class="font-bold text-lg leading-tight">Yapay Zeka</div>
+                    <div id="ai-status" class="text-xs font-semibold uppercase tracking-wider text-gray-500">Bekleniyor</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div id="ai-score" class="text-3xl font-black text-yellow-400 neon-text-yellow leading-none">0</div>
+                <div class="text-[10px] text-gray-500 uppercase font-bold mt-1">SOS</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Kontroller & Oyun Alanı -->
+    <div class="flex flex-col items-center w-full px-2 flex-1 min-h-0 overflow-hidden">
+        
+        <!-- Ayarlar (Zorluk ve Yeniden Başlat) -->
+        <div class="flex flex-wrap justify-center gap-3 mb-4 w-full flex-shrink-0">
+            <div class="bg-[#111] border border-gray-800 rounded-lg p-1 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-400 ml-2 mr-1"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                <select id="difficulty" class="bg-transparent text-gray-300 text-sm outline-none px-2 py-1 cursor-pointer">
+                    <option value="easy">Kolay Seviye</option>
+                    <option value="medium" selected>Orta Seviye</option>
+                    <option value="hard">Zor Seviye</option>
+                </select>
+            </div>
+
+            <!-- Boyut Seçimi -->
+            <div class="bg-[#111] border border-gray-800 rounded-lg p-1 flex items-center">
+                <span class="text-gray-400 ml-2 text-sm font-medium">Boyut:</span>
+                <input type="number" id="board-size" min="10" max="100" value="10" onchange="restartGame()" class="bg-transparent text-cyan-400 text-sm outline-none px-2 py-1 w-16 text-center font-bold" />
+            </div>
+            
+            <button onclick="restartGame()" class="flex items-center gap-2 bg-[#111] hover:bg-gray-800 border border-gray-800 text-gray-300 px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                Yeniden Başlat
+            </button>
+        </div>
+
+        <!-- Oyun Tahtası Container -->
+        <div class="w-full max-w-full overflow-auto custom-scrollbar rounded-xl border-2 border-gray-800 bg-[#16161a] shadow-2xl shadow-black/50 flex-1 min-h-0 p-2 sm:p-4">
+            <div class="relative w-max mx-auto h-max">
+                <!-- Grid Alanı -->
+                <div id="board" class="grid gap-[2px] bg-[#222] p-2 rounded-lg relative">
+                    <!-- JavaScript ile doldurulacak -->
+                </div>
+                <!-- Çizgiler için SVG Katmanı -->
+                <svg id="svg-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+            </div>
+        </div>
+
+        <!-- S / O Seçimi (Oyuncu İçin) -->
+        <div class="mt-4 sm:mt-6 flex flex-col items-center flex-shrink-0 pb-2">
+            <p class="text-gray-400 text-sm mb-2 font-medium uppercase tracking-widest">Yerleştirilecek Harf</p>
+            <div class="flex bg-[#111] p-1.5 rounded-xl border border-gray-800 shadow-lg gap-1">
+                <button id="btn-s" onclick="setPlayerLetter('S')" class="px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 active-btn-cyan touch-friendly">
+                    S
+                </button>
+                <button id="btn-o" onclick="setPlayerLetter('O')" class="px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 text-gray-500 hover:bg-gray-800 touch-friendly">
+                    O
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Oyun Bitti Modalı -->
+    <div id="game-over-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-[#111] border-2 border-gray-800 p-8 rounded-2xl flex flex-col items-center max-w-sm w-full mx-4 shadow-2xl">
+            <svg id="trophy-icon" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-4 text-cyan-400"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            
+            <h2 id="final-message" class="text-3xl font-black mb-2 text-white">KAZANDIN!</h2>
+            
+            <div class="flex gap-8 my-6 w-full justify-center">
+                <div class="text-center">
+                    <div class="text-gray-400 text-sm font-semibold uppercase mb-1">Oyuncu</div>
+                    <div id="final-score-player" class="text-4xl font-black text-cyan-400">0</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-gray-400 text-sm font-semibold uppercase mb-1">Yapay Zeka</div>
+                    <div id="final-score-ai" class="text-4xl font-black text-yellow-400">0</div>
+                </div>
+            </div>
+
+            <button onclick="restartGame()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 px-6 rounded-xl transition-colors">
+                Tekrar Oyna
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let BOARD_SIZE = 10;
+        let TOTAL_CELLS = BOARD_SIZE * BOARD_SIZE;
+
+        const DIRS = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+
+        const AXES = [
+            [[-1, 0], [1, 0]],   // Dikey
+            [[0, -1], [0, 1]],   // Yatay
+            [[-1, -1], [1, 1]],  // Sol üst - Sağ alt çapraz
+            [[-1, 1], [1, -1]]   // Sağ üst - Sol alt çapraz
+        ];
+
+        let state = {
+            board: Array(TOTAL_CELLS).fill(null),
+            turn: 'player',
+            scores: { player: 0, ai: 0 },
+            playerLetter: 'S',
+            lines: [],
+            gameOver: false
+        };
+
+        // DOM Elementleri
+        const elements = {
+            board: document.getElementById('board'),
+            svgOverlay: document.getElementById('svg-overlay'),
+            playerCard: document.getElementById('player-card'),
+            aiCard: document.getElementById('ai-card'),
+            playerScore: document.getElementById('player-score'),
+            aiScore: document.getElementById('ai-score'),
+            playerStatus: document.getElementById('player-status'),
+            aiStatus: document.getElementById('ai-status'),
+            playerIconBg: document.getElementById('player-icon-bg'),
+            aiIconBg: document.getElementById('ai-icon-bg'),
+            btnS: document.getElementById('btn-s'),
+            btnO: document.getElementById('btn-o'),
+            difficulty: document.getElementById('difficulty'),
+            modal: document.getElementById('game-over-modal'),
+            finalMessage: document.getElementById('final-message'),
+            finalScorePlayer: document.getElementById('final-score-player'),
+            finalScoreAi: document.getElementById('final-score-ai'),
+            trophyIcon: document.getElementById('trophy-icon')
+        };
+
+        function isValidCell(r, c) {
+            return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+        }
+
+        function setPlayerLetter(letter) {
+            state.playerLetter = letter;
+            
+            if (letter === 'S') {
+                elements.btnS.className = "px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 active-btn-cyan touch-friendly";
+                elements.btnO.className = "px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 text-gray-500 hover:bg-gray-800 touch-friendly";
+            } else {
+                elements.btnO.className = "px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 active-btn-cyan touch-friendly";
+                elements.btnS.className = "px-8 py-3 rounded-lg font-black text-xl transition-all duration-300 text-gray-500 hover:bg-gray-800 touch-friendly";
+            }
+        }
+
+        function checkSOS(currentBoard, r, c, letter, color) {
+            const newLines = [];
+            let score = 0;
+
+            if (letter === 'S') {
+                for (let [dr, dc] of DIRS) {
+                    const r1 = r + dr, c1 = c + dc;
+                    const r2 = r + 2 * dr, c2 = c + 2 * dc;
+
+                    if (isValidCell(r1, c1) && isValidCell(r2, c2)) {
+                        const cell1 = currentBoard[r1 * BOARD_SIZE + c1];
+                        const cell2 = currentBoard[r2 * BOARD_SIZE + c2];
+                        
+                        if (cell1?.letter === 'O' && cell2?.letter === 'S') {
+                            newLines.push({ start: [r, c], end: [r2, c2], color });
+                            score++;
+                        }
+                    }
+                }
+            } else if (letter === 'O') {
+                for (let [[dr1, dc1], [dr2, dc2]] of AXES) {
+                    const r1 = r + dr1, c1 = c + dc1;
+                    const r2 = r + dr2, c2 = c + dc2;
+
+                    if (isValidCell(r1, c1) && isValidCell(r2, c2)) {
+                        const cell1 = currentBoard[r1 * BOARD_SIZE + c1];
+                        const cell2 = currentBoard[r2 * BOARD_SIZE + c2];
+                        
+                        if (cell1?.letter === 'S' && cell2?.letter === 'S') {
+                            newLines.push({ start: [r1, c1], end: [r2, c2], color });
+                            score++;
+                        }
+                    }
+                }
+            }
+            return { score, newLines };
+        }
+
+        function renderBoard() {
+            elements.board.innerHTML = '';
+            elements.board.style.gridTemplateColumns = `repeat(${BOARD_SIZE}, minmax(0, 1fr))`;
+            
+            // Ekran boyutuna göre dinamik alan hesaplama (Mobil ve PC tam uyumluluk)
+            const screenWidth = window.innerWidth;
+            const isMobile = screenWidth < 640;
+            
+            // PC'de genişliği daha büyük tutarak alanı değerlendir, mobilde ekrana sığdır
+            const availableWidth = Math.min(screenWidth * 0.95, isMobile ? 500 : 800); 
+            
+            // Hücre boyutlarını tahta boyutuna göre dinamik ayarla (mobilde parmak boyutu için min 28px, PC'de min 22px)
+            const minCellSize = isMobile ? 28 : 22;
+            let sizePx = Math.floor(availableWidth / BOARD_SIZE);
+            sizePx = Math.max(minCellSize, sizePx);
+            sizePx = Math.min(sizePx, 60); // Max hücre büyüklüğü
+
+            state.board.forEach((cell, index) => {
+                const div = document.createElement('div');
+                div.className = `bg-[#1a1a1e] hover:bg-[#25252b] rounded-md flex items-center justify-center font-black cursor-pointer transition-colors touch-friendly`;
+                div.style.width = `${sizePx}px`;
+                div.style.height = `${sizePx}px`;
+                div.style.fontSize = `${Math.floor(sizePx * 0.6)}px`;
+                
+                if (cell) {
+                    div.textContent = cell.letter;
+                    if (cell.color === 'cyan') {
+                        div.classList.add('text-cyan-400', 'neon-text-cyan');
+                    } else if (cell.color === 'yellow') {
+                        div.classList.add('text-yellow-400', 'neon-text-yellow');
+                    }
+                } else {
+                    div.onclick = () => handleCellClick(index);
+                }
+                elements.board.appendChild(div);
+            });
+        }
+
+        function renderLines() {
+            let svgContent = '';
+            const boardRect = elements.board.getBoundingClientRect();
+
+            state.lines.forEach(line => {
+                const strokeColor = line.color === 'cyan' ? '#22d3ee' : '#facc15';
+                
+                const startIdx = line.start[0] * BOARD_SIZE + line.start[1];
+                const endIdx = line.end[0] * BOARD_SIZE + line.end[1];
+                
+                const startEl = elements.board.children[startIdx];
+                const endEl = elements.board.children[endIdx];
+
+                if (!startEl || !endEl) return;
+
+                const startRect = startEl.getBoundingClientRect();
+                const endRect = endEl.getBoundingClientRect();
+
+                // Gerçek piksel pozisyonlarını DOM üzerinden hesapla (gap ve boyut değişikliklerine tam uyum için)
+                const x1 = startRect.left - boardRect.left + startRect.width / 2;
+                const y1 = startRect.top - boardRect.top + startRect.height / 2;
+                const x2 = endRect.left - boardRect.left + endRect.width / 2;
+                const y2 = endRect.top - boardRect.top + endRect.height / 2;
+                
+                svgContent += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeColor}" stroke-width="4" stroke-linecap="round" class="draw-line" style="filter: drop-shadow(0 0 5px ${strokeColor});"></line>`;
+            });
+            elements.svgOverlay.innerHTML = svgContent;
+        }
+
+        function updateUI() {
+            // Skorları Güncelle
+            elements.playerScore.textContent = state.scores.player;
+            elements.aiScore.textContent = state.scores.ai;
+
+            // Sıra Göstergelerini Güncelle
+            if (state.turn === 'player') {
+                elements.playerCard.classList.add('neon-box-cyan');
+                elements.playerCard.classList.remove('border-gray-800');
+                elements.playerStatus.textContent = "Sıra Sende";
+                elements.playerStatus.classList.replace('text-gray-500', 'text-cyan-400');
+                elements.playerIconBg.classList.replace('bg-gray-800', 'bg-cyan-500/20');
+                elements.playerIconBg.classList.replace('text-gray-400', 'text-cyan-400');
+
+                elements.aiCard.classList.remove('neon-box-yellow');
+                elements.aiCard.classList.add('border-gray-800');
+                elements.aiStatus.textContent = "Bekleniyor";
+                elements.aiStatus.classList.replace('text-yellow-400', 'text-gray-500');
+                elements.aiIconBg.classList.replace('bg-yellow-500/20', 'bg-gray-800');
+                elements.aiIconBg.classList.replace('text-yellow-400', 'text-gray-400');
+            } else {
+                elements.aiCard.classList.add('neon-box-yellow');
+                elements.aiCard.classList.remove('border-gray-800');
+                elements.aiStatus.textContent = "Sıra Onda";
+                elements.aiStatus.classList.replace('text-gray-500', 'text-yellow-400');
+                elements.aiIconBg.classList.replace('bg-gray-800', 'bg-yellow-500/20');
+                elements.aiIconBg.classList.replace('text-gray-400', 'text-yellow-400');
+
+                elements.playerCard.classList.remove('neon-box-cyan');
+                elements.playerCard.classList.add('border-gray-800');
+                elements.playerStatus.textContent = "Bekleniyor";
+                elements.playerStatus.classList.replace('text-cyan-400', 'text-gray-500');
+                elements.playerIconBg.classList.replace('bg-cyan-500/20', 'bg-gray-800');
+                elements.playerIconBg.classList.replace('text-cyan-400', 'text-gray-400');
+            }
+
+            // Modal Kontrolü
+            if (state.gameOver) {
+                elements.finalScorePlayer.textContent = state.scores.player;
+                elements.finalScoreAi.textContent = state.scores.ai;
+                
+                if (state.scores.player > state.scores.ai) {
+                    elements.finalMessage.textContent = "KAZANDIN!";
+                    elements.trophyIcon.classList.remove('text-yellow-400', 'text-gray-400');
+                    elements.trophyIcon.classList.add('text-cyan-400');
+                } else if (state.scores.player < state.scores.ai) {
+                    elements.finalMessage.textContent = "KAYBETTİN";
+                    elements.trophyIcon.classList.remove('text-cyan-400', 'text-gray-400');
+                    elements.trophyIcon.classList.add('text-yellow-400');
+                } else {
+                    elements.finalMessage.textContent = "BERABERE!";
+                    elements.trophyIcon.classList.remove('text-cyan-400', 'text-yellow-400');
+                    elements.trophyIcon.classList.add('text-gray-400');
+                }
+                
+                elements.modal.classList.remove('hidden');
+                elements.modal.classList.add('flex');
+            } else {
+                elements.modal.classList.add('hidden');
+                elements.modal.classList.remove('flex');
+            }
+        }
+
+        function checkGameOver() {
+            if (!state.board.includes(null)) {
+                state.gameOver = true;
+                updateUI();
+            }
+        }
+
+        function makeMove(index, letter, currentTurn) {
+            if (state.board[index] || state.gameOver) return;
+
+            const r = Math.floor(index / BOARD_SIZE);
+            const c = index % BOARD_SIZE;
+            const color = currentTurn === 'player' ? 'cyan' : 'yellow';
+
+            state.board[index] = { letter, color };
+
+            const { score, newLines } = checkSOS(state.board, r, c, letter, color);
+
+            renderBoard(); // Önce tahtayı çiz
+
+            if (score > 0) {
+                state.scores[currentTurn] += score;
+                state.lines = [...state.lines, ...newLines];
+                renderLines(); // Çizgileri çiz
+                
+                if (!state.board.includes(null)) {
+                    state.gameOver = true;
+                }
+                // Sıra değişmez, aynı kişide kalır. Sadece AI ise tekrar oynaması için tetikle
+                updateUI();
+                if (state.turn === 'ai' && !state.gameOver) {
+                    setTimeout(playAI, 800);
+                }
+            } else {
+                if (!state.board.includes(null)) {
+                    state.gameOver = true;
+                } else {
+                    state.turn = currentTurn === 'player' ? 'ai' : 'player';
+                }
+                updateUI();
+                
+                if (state.turn === 'ai' && !state.gameOver) {
+                    setTimeout(playAI, 800);
+                }
+            }
+        }
+
+        function handleCellClick(index) {
+            if (state.turn !== 'player' || state.gameOver || state.board[index]) return;
+            makeMove(index, state.playerLetter, 'player');
+        }
+
+        function playAI() {
+            if (state.gameOver || state.turn !== 'ai') return;
+
+            let emptyIndices = state.board.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+            if (emptyIndices.length === 0) return;
+
+            const difficultyLevel = elements.difficulty.value;
+
+            // Performans optimizasyonu (Özellikle 100x100 gibi devasa tahtalar için)
+            let relevantEmptyIndices = [];
+            if (TOTAL_CELLS > 400) {
+                const filledIndices = state.board.map((val, idx) => val !== null ? idx : null).filter(val => val !== null);
+                if (filledIndices.length === 0) {
+                    relevantEmptyIndices = [Math.floor(TOTAL_CELLS / 2)]; // Ortadan başla
+                } else {
+                    const relevant = new Set();
+                    for (let idx of filledIndices) {
+                        const r = Math.floor(idx / BOARD_SIZE);
+                        const c = idx % BOARD_SIZE;
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                const nr = r + dr, nc = c + dc;
+                                if (isValidCell(nr, nc)) {
+                                    const nIdx = nr * BOARD_SIZE + nc;
+                                    if (state.board[nIdx] === null) {
+                                        relevant.add(nIdx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    relevantEmptyIndices = Array.from(relevant);
+                }
+            } else {
+                relevantEmptyIndices = emptyIndices;
+            }
+
+            if (relevantEmptyIndices.length === 0) relevantEmptyIndices = emptyIndices;
+
+            // Tüm olası mantıklı hamleleri değerlendir
+            const evaluateMoves = (currentBoard) => {
+                const moves = [];
+                for (let i of relevantEmptyIndices) {
+                    for (let letter of ['S', 'O']) {
+                        const r = Math.floor(i / BOARD_SIZE);
+                        const c = i % BOARD_SIZE;
+                        const { score } = checkSOS(currentBoard, r, c, letter, 'yellow');
+                        moves.push({ index: i, letter, score });
+                    }
+                }
+                return moves;
+            };
+
+            const possibleMoves = evaluateMoves(state.board);
+            const scoringMoves = possibleMoves.filter(m => m.score > 0);
+
+            let selectedMove = null;
+
+            if (difficultyLevel === 'easy') {
+                const randomIdx = relevantEmptyIndices[Math.floor(Math.random() * relevantEmptyIndices.length)];
+                selectedMove = { index: randomIdx, letter: Math.random() > 0.5 ? 'S' : 'O' };
+            } 
+            else if (difficultyLevel === 'medium') {
+                if (scoringMoves.length > 0) {
+                    selectedMove = scoringMoves[Math.floor(Math.random() * scoringMoves.length)];
+                } else {
+                    const randomIdx = relevantEmptyIndices[Math.floor(Math.random() * relevantEmptyIndices.length)];
+                    selectedMove = { index: randomIdx, letter: Math.random() > 0.5 ? 'S' : 'O' };
+                }
+            } 
+            else if (difficultyLevel === 'hard') {
+                if (scoringMoves.length > 0) {
+                    scoringMoves.sort((a, b) => b.score - a.score);
+                    selectedMove = scoringMoves[0];
+                } else {
+                    const safeMoves = [];
+                    for (let move of possibleMoves) {
+                        const tempBoard = [...state.board];
+                        tempBoard[move.index] = { letter: move.letter, color: 'yellow' };
+                        
+                        let opponentCanScore = false;
+                        // Zor modda AI'nin rakip kontrolü yaparken sadece ilgili alanlara bakması gerekir (Devasa Optimizasyon)
+                        const oppCheckIndices = TOTAL_CELLS > 400 ? relevantEmptyIndices : emptyIndices;
+                        
+                        for (let oppIdx of oppCheckIndices) {
+                            if (tempBoard[oppIdx] === null) {
+                                for (let oppLetter of ['S', 'O']) {
+                                    const r = Math.floor(oppIdx / BOARD_SIZE);
+                                    const c = oppIdx % BOARD_SIZE;
+                                    const { score } = checkSOS(tempBoard, r, c, oppLetter, 'cyan');
+                                    if (score > 0) {
+                                        opponentCanScore = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (opponentCanScore) break;
+                        }
+                        
+                        if (!opponentCanScore) {
+                            safeMoves.push(move);
+                        }
+                    }
+
+                    if (safeMoves.length > 0) {
+                        selectedMove = safeMoves[Math.floor(Math.random() * safeMoves.length)];
+                    } else {
+                        const randomIdx = relevantEmptyIndices[Math.floor(Math.random() * relevantEmptyIndices.length)];
+                        selectedMove = { index: randomIdx, letter: Math.random() > 0.5 ? 'S' : 'O' };
+                    }
+                }
+            }
+
+            if (selectedMove) {
+                makeMove(selectedMove.index, selectedMove.letter, 'ai');
+            }
+        }
+
+        function restartGame() {
+            let newSize = parseInt(document.getElementById('board-size').value);
+            if (isNaN(newSize) || newSize < 10) newSize = 10;
+            if (newSize > 100) newSize = 100;
+            
+            BOARD_SIZE = newSize;
+            TOTAL_CELLS = BOARD_SIZE * BOARD_SIZE;
+
+            state = {
+                board: Array(TOTAL_CELLS).fill(null),
+                turn: 'player',
+                scores: { player: 0, ai: 0 },
+                playerLetter: 'S',
+                lines: [],
+                gameOver: false
+            };
+            setPlayerLetter('S');
+            renderBoard();
+            renderLines();
+            updateUI();
+        }
+
+        // Başlangıç Kurulumu
+        renderBoard();
+        updateUI();
+
+        // Ekran boyutu değiştiğinde çizgileri ve tahtayı yeniden hesapla (Responsive)
+        window.addEventListener('resize', () => {
+            if (state.board.length > 0) {
+                renderBoard(); // Hücre boyutlarını ekran genisliğine göre güncelle
+                if (state.lines.length > 0) {
+                    // DOM güncellendikten sonra çizgilerin yeni pozisyonlara oturması için kısa bir gecikme
+                    setTimeout(renderLines, 50); 
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
